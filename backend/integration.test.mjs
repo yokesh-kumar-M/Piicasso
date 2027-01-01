@@ -5,6 +5,7 @@ import { gateway } from "./gateway.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,7 +22,11 @@ test(
     const archive = resolve("sdk/piicasso-sdk-0.5.0.tgz");
     const cli =
       process.env.npm_execpath ||
-      join(process.execPath, "..", "node_modules/npm/bin/npm-cli.js");
+      [
+        join(process.execPath, "..", "node_modules/npm/bin/npm-cli.js"),
+        join(process.execPath, "..", "..", "lib/node_modules/npm/bin/npm-cli.js"),
+      ].find((p) => existsSync(p));
+    assert.ok(cli, "Unable to locate npm-cli.js");
     await writeFile(join(dir, "package.json"), '{"private":true}');
     execFileSync(
       process.execPath,
