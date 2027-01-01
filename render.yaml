@@ -2,7 +2,7 @@ services:
   - type: web
     name: piicasso-api
     runtime: docker
-    branch: deploy/vercel-render
+    branch: release/2027.01
     plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile.render
