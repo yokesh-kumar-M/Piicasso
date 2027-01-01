@@ -50,7 +50,7 @@ jobs:
             test -n "$digest"
             echo "${role^^}_IMAGE=$digest" >> images.env
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
           name: images
