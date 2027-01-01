@@ -1,0 +1,663 @@
+openapi: 3.1.0
+info:
+  title: PIIcasso policy and identity API
+  version: 0.5.0
+  description: |
+    Browser requests use same-origin cookies and X-Piicasso set to 1. Send JSON for POST.
+    Include X-Workspace with the active workspace ID for browser access management
+    and governance. Bearer keys are limited to their workspace and scope.
+servers:
+  - url: http://127.0.0.1:8790
+paths:
+  /v1/auth/sso-challenge:
+    post:
+      summary: Read the pending authenticator challenge after OIDC callback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200': {$ref: '#/components/responses/Challenge'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/verify:
+    post:
+      summary: Verify a fresh authenticator code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              properties:
+                challenge: {type: string}
+                code: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200': {$ref: '#/components/responses/Authenticated'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/replace:
+    post:
+      summary: Replace a lost authenticator with a password and a recovery code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, recovery]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+                recovery: {type: string, format: password}
+      responses:
+        '200': {$ref: '#/components/responses/Challenge'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/recover:
+    post:
+      summary: Set a new password with a recovery code and an authenticator code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, recovery, code]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+                recovery: {type: string, format: password}
+                code: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200': {$ref: '#/components/responses/Reset'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/rotate:
+    post:
+      summary: Replace all recovery codes
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200': {$ref: '#/components/responses/Codes'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/audit:
+    post:
+      summary: Read personal or owner-only workspace events
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: {enum: [personal, workspace]}
+                before: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Events'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/session:
+    get:
+      summary: Read current session and sign-in options
+      responses:
+        '200': {description: Read current session and sign-in options}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/sso:
+    get:
+      summary: Start OpenID Connect
+      responses:
+        '303': {description: Start OpenID Connect}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/callback:
+    get:
+      summary: Handle provider redirect
+      responses:
+        '303': {description: Handle provider redirect}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/signup:
+    post:
+      summary: Register a local user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200': {$ref: '#/components/responses/Challenge'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/login:
+    post:
+      summary: Authenticate locally
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200': {$ref: '#/components/responses/Challenge'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/logout:
+    post:
+      summary: End session
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200': {description: End session}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/create:
+    post:
+      summary: Create workspace
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        '200': {description: Create workspace}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/switch:
+    post:
+      summary: Select membership
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace]
+              properties:
+                workspace: {type: string}
+      responses:
+        '200': {description: Select membership}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/join:
+    post:
+      summary: Redeem invitation
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        '200': {description: Redeem invitation}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/access:
+    get:
+      summary: List personal keys and permitted workspace details
+      security: [{browserSession: []}]
+      responses:
+        '200': {description: List personal keys and permitted workspace details}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/invite:
+    post:
+      summary: Issue invitation as owner
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {enum: [author, reviewer, viewer]}
+      responses:
+        '200': {description: Issue invitation as owner}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/cancel-invites:
+    post:
+      summary: Cancel outstanding invitations as owner
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200': {description: Cancel outstanding invitations as owner}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/member:
+    post:
+      summary: Update or remove membership as owner
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uid, role]
+              properties:
+                uid: {type: string}
+                role: {enum: [author, reviewer, viewer, remove]}
+      responses:
+        '200': {description: Update or remove membership as owner}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/key:
+    post:
+      summary: Issue personal workspace key
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope]
+              properties:
+                name: {type: string}
+                scope: {enum: [policy, evaluate]}
+      responses:
+        '200': {description: Issue personal workspace key}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/auth/revoke:
+    post:
+      summary: Revoke personal key
+      security: [{browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string}
+      responses:
+        '200': {description: Revoke personal key}
+        default: {$ref: '#/components/responses/Failure'}
+  /healthz:
+    get:
+      operationId: health
+      responses:
+        '200':
+          description: Running service
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, version]
+                properties:
+                  service: {type: string}
+                  version: {type: string}
+  /v1/policy/preview:
+    post:
+      operationId: preview
+      summary: Compare proposed rules to the specified active revision without publishing
+      description: Owner or author browser session with X-Workspace. Uses the live terms and configured blocklist. Inputs are never stored or returned. A stale revision returns 409.
+      security:
+        - browserSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected, policy, candidates]
+              properties:
+                expected: {type: integer, minimum: 1}
+                policy: {$ref: '#/components/schemas/Policy'}
+                candidates:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  items: {type: string, minLength: 1, writeOnly: true, description: Maximum 4096 UTF-8 bytes}
+      responses:
+        '200':
+          description: Decisions in input order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, policy, results]
+                properties:
+                  version: {type: integer}
+                  policy: {$ref: '#/components/schemas/Policy'}
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [label, live, decision, reason]
+                      properties:
+                        label: {type: string}
+                        live: {$ref: '#/components/schemas/Decision'}
+                        decision: {$ref: '#/components/schemas/Decision'}
+                        reason: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/policy/evaluate:
+    post:
+      operationId: evaluate
+      security:
+        - evaluationKey: []
+        - browserSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  writeOnly: true
+                  format: password
+                  minLength: 1
+                  description: At most 4096 UTF-8 bytes. Do not log.
+      responses:
+        '200':
+          description: Decision under the active policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decision, code, version, reason]
+                properties:
+                  decision: {$ref: '#/components/schemas/Decision'}
+                  code: {enum: [PASS, MIN_LENGTH, BLOCKLIST, ORG_CONTEXT]}
+                  version: {type: integer, minimum: 1}
+                  reason: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/policies:
+    get:
+      operationId: policies
+      security: [{policyKey: []}, {browserSession: []}]
+      responses:
+        '200':
+          description: Newest revision first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions, blocklistSize, source]
+                properties:
+                  revisions:
+                    type: array
+                    minItems: 1
+                    maxItems: 20
+                    items: {$ref: '#/components/schemas/Revision'}
+                  blocklistSize: {type: integer, minimum: 1}
+                  source: {enum: [starter, custom]}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/changes:
+    get:
+      operationId: changes
+      security: [{policyKey: []}, {browserSession: []}]
+      parameters:
+        - {in: query, name: before, schema: {type: integer, minimum: 1}}
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/Status'}}
+      responses:
+        '200':
+          description: Newest first, 20 per page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [active, pending, items, next]
+                properties:
+                  active: {type: integer}
+                  pending: {type: integer}
+                  next: {type: [integer, 'null']}
+                  items: {type: array, items: {$ref: '#/components/schemas/Change'}}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: propose
+      security: [{policyKey: []}, {browserSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected, config, reason]
+              properties:
+                expected: {type: integer, minimum: 1}
+                config: {$ref: '#/components/schemas/Config'}
+                reason: {$ref: '#/components/schemas/Note'}
+      responses:
+        '200': {$ref: '#/components/responses/Change'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/changes/{id}/approve:
+    post:
+      operationId: approve
+      security: [{policyKey: []}, {browserSession: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [comment]
+              properties:
+                comment: {$ref: '#/components/schemas/Note'}
+      responses:
+        '200': {$ref: '#/components/responses/Change'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/changes/{id}/reject:
+    post:
+      operationId: reject
+      security: [{policyKey: []}, {browserSession: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [comment]
+              properties:
+                comment: {$ref: '#/components/schemas/Note'}
+      responses:
+        '200': {$ref: '#/components/responses/Change'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/changes/{id}/withdraw:
+    post:
+      operationId: withdraw
+      security: [{policyKey: []}, {browserSession: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [comment]
+              properties:
+                comment: {$ref: '#/components/schemas/Note'}
+      responses:
+        '200': {$ref: '#/components/responses/Change'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/simulations:
+    post:
+      operationId: simulate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SamplePolicy'}
+      responses:
+        '200':
+          description: Synthetic fixtures only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [policy, results]
+                properties:
+                  policy: {$ref: '#/components/schemas/SamplePolicy'}
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [label, decision, reason]
+                      properties:
+                        label: {type: string}
+                        decision: {$ref: '#/components/schemas/Decision'}
+                        reason: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    browserSession: {type: apiKey, in: cookie, name: piicasso_session, description: Uses __Host-piicasso under HTTPS}
+    policyKey: {type: http, scheme: bearer}
+    evaluationKey: {type: http, scheme: bearer}
+  responses:
+    Challenge:
+      description: Five-minute verification challenge with QR and manual key only for enrollment
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [challenge]
+            properties:
+              challenge: {type: string}
+              secret: {type: string}
+              qr: {type: string}
+    Authenticated:
+      description: Session cookie and profile. Recovery codes appear only at enrollment or replacement.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              user: {type: object}
+              active: {type: [object, 'null']}
+              workspaces: {type: array, items: {type: object}}
+              recoveryCodes: {type: array, items: {type: string}}
+    Reset:
+      description: Password updated and prior credentials revoked
+    Codes:
+      description: Eight replacement codes displayed once
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              recoveryCodes: {type: array, items: {type: string}}
+    Events:
+      description: Up to 50 events in descending ID order. Pass next as before for the following page.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              next: {type: [string, 'null']}
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    uid: {type: string}
+                    at: {type: integer, description: Unix milliseconds}
+                    event: {type: string}
+                    detail: {type: string}
+    Change:
+      description: Current request state
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Change'}
+    Failure:
+      description: Error without a decision. HTTP 400 malformed, 401 unauthorized, 403 insufficient permissions, 409 stale or duplicate request, 429 rate limited, 413 too large, 415 wrong content type, 422 invalid settings or input, 503 unavailable.
+  schemas:
+    Decision: {enum: [Allow, Review, Block]}
+    Policy:
+      type: object
+      additionalProperties: false
+      required: [minimum, common, organization]
+      properties:
+        minimum: {type: integer, minimum: 8, maximum: 128}
+        common: {type: boolean}
+        organization: {type: boolean}
+    SamplePolicy:
+      allOf:
+        - {$ref: '#/components/schemas/Policy'}
+        - properties:
+            minimum: {maximum: 32}
+    Config:
+      type: object
+      additionalProperties: false
+      required: [policy, terms]
+      properties:
+        policy: {$ref: '#/components/schemas/Policy'}
+        terms:
+          description: Required nonempty when organization is enabled. No surrounding whitespace or control characters.
+          type: array
+          maxItems: 64
+          items: {type: string, minLength: 2, maxLength: 64}
+    Revision:
+      type: object
+      required: [config, created, version]
+      properties:
+        config: {$ref: '#/components/schemas/Config'}
+        version: {type: integer, minimum: 1}
+        created: {type: integer, description: Unix seconds}
+
+
+    Note: {type: string, minLength: 3, maxLength: 500, description: Single line with at least three non-padding characters}
+    Status: {enum: [pending, approved, rejected, withdrawn, superseded]}
+    Change:
+      type: object
+      required: [id, base, author, created, reason, before, proposed, status, resolution]
+      properties:
+        id: {type: integer}
+        base: {type: integer}
+        author: {type: string}
+        created: {type: integer}
+        reason: {$ref: '#/components/schemas/Note'}
+        before: {$ref: '#/components/schemas/Config'}
+        proposed: {$ref: '#/components/schemas/Config'}
+        status: {$ref: '#/components/schemas/Status'}
+        resolution:
+          type: [object, 'null']
+          required: [actor, at, comment, version]
+          properties:
+            actor: {type: string}
+            at: {type: integer}
+            comment: {$ref: '#/components/schemas/Note'}
+            version: {type: [integer, 'null']}

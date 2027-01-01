@@ -1,0 +1,12 @@
+-- Use psql as the owner of a fresh, dedicated PostgreSQL database.
+-- Set two separate passwords using the prompts. Never commit either one.
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE ROLE pii_gateway LOGIN;
+CREATE ROLE pii_policy LOGIN;
+\password pii_gateway
+\password pii_policy
+\ir ../../backend/schema.sql
+\ir ../../backend/grants.sql
+COMMIT;
+SELECT version FROM migrations;

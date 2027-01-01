@@ -1,0 +1,17 @@
+FROM rust:1-bookworm AS compile
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --locked --release -j 2
+
+FROM node:24-bookworm-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY --from=compile /src/target/release/piicasso /usr/local/bin/piicasso
+COPY render.mjs gateway.mjs runtime.mjs identity.mjs database.mjs factors.mjs schema.sql openapi.yaml ./
+ENV NODE_ENV=production
+USER 10001:10001
+EXPOSE 10000
+CMD ["node", "render.mjs"]

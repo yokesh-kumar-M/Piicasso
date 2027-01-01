@@ -1,0 +1,49 @@
+# Opt-in, single-host pilot only. Use with ../compose.yml from the project root.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: studio
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+    secrets: [db_admin, db_cert, db_key]
+    volumes:
+      - pilot_pg17:/var/lib/postgresql/data
+    tmpfs:
+      - /run/pg-tls:rw,noexec,nosuid,size=1m,mode=0755
+    # Restrict network connections to TLS and the three named roles.
+    # Peer authentication is available only through the local database socket.
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        cp /run/secrets/db_key /run/pg-tls/server.key
+        chmod 600 /run/pg-tls/server.key
+        chown postgres /run/pg-tls/server.key
+        printf '%s\n' 'local all postgres peer' 'hostssl studio pii_gateway,pii_policy,pii_backup all scram-sha-256' > /run/pg-tls/pg_hba.conf
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/secrets/db_cert -c ssl_key_file=/run/pg-tls/server.key -c hba_file=/run/pg-tls/pg_hba.conf
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pii_gateway", "-d", "studio"]
+      interval: 5s
+      retries: 20
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+  policy:
+    depends_on:
+      db: {condition: service_healthy}
+  backup:
+    depends_on:
+      db: {condition: service_healthy}
+  edge:
+    networks:
+      default:
+        aliases: ["${STUDIO_HOST:?Set STUDIO_HOST}"]
+volumes:
+  pilot_pg17: {}
+secrets:
+  db_admin:
+    file: ${SECRET_DIR:?Set SECRET_DIR}/db_admin
+  db_cert:
+    file: ${SECRET_DIR:?Set SECRET_DIR}/db_cert
+  db_key:
+    file: ${SECRET_DIR:?Set SECRET_DIR}/db_key

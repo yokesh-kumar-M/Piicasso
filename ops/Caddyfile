@@ -1,0 +1,53 @@
+{
+	admin off
+	skip_install_trust
+	persist_config off
+	metrics
+	log default {
+		exclude http.log.error
+	}
+}
+
+http://:9093 {
+	handle /metrics {
+		metrics
+	}
+	handle /live {
+		respond "ok" 200
+	}
+	respond 404
+}
+
+https://{$STUDIO_HOST} {
+	{$TLS_MODE}
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+	}
+	@api path /v1/* /healthz /openapi.yaml
+	handle @api {
+		reverse_proxy 127.0.0.1:8790 {
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+			}
+		}
+	}
+	@private path /metrics /metrics/* /debug/* /live
+	handle @private {
+		respond 404
+	}
+	handle {
+		root * /srv
+		@entry path /login /onboarding
+		rewrite @entry /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+}

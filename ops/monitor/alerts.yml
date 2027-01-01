@@ -1,0 +1,43 @@
+groups:
+  - name: studio
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: 'Cannot scrape {{ $labels.job }}'}
+      - alert: StudioUnavailable
+        expr: probe_success == 0 or absent(probe_success)
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: 'HTTPS probe failed for {{ $labels.instance }}'}
+      - alert: CertificateExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 1209600
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: 'Less than 14 days left on the Studio certificate'}
+      - alert: PostgreSQLBackupMissing
+        expr: (time() - piicasso_backup_last_success_seconds > 93600) or absent(piicasso_backup_last_success_seconds) or piicasso_backup_success == 0
+        for: 15m
+        labels: {severity: critical}
+        annotations: {summary: 'Check backup logs and validate the latest archive'}
+      - alert: ServiceErrors
+        expr: sum(increase(piicasso_gateway_requests_total{class="5xx"}[5m])) >= 5 or sum(increase(piicasso_policy_failures_total[5m])) >= 5
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: 'Repeated service errors in the last five minutes'}
+      - alert: GatewayLatency
+        expr: histogram_quantile(0.95, sum by(le) (rate(piicasso_gateway_duration_seconds_bucket[5m]))) > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: 'Gateway p95 latency above two seconds'}
+      - alert: AccessDenials
+        expr: increase(piicasso_gateway_denied_total[5m]) > 25
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 'Elevated denied requests. Inspect security audit events.'}
+      - alert: PolicyConnectionsBusy
+        expr: piicasso_policy_pool_idle == 0 and piicasso_policy_pool_connections >= 12
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: 'PostgreSQL policy pool saturated'}

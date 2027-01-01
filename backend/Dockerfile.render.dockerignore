@@ -1,0 +1,15 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**
+!package.json
+!package-lock.json
+!render.mjs
+!gateway.mjs
+!runtime.mjs
+!identity.mjs
+!database.mjs
+!factors.mjs
+!schema.sql
+!openapi.yaml

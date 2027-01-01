@@ -1,0 +1,14 @@
+**/node_modules/
+**/target/
+**/build/
+dist/
+.vercel/
+.piicasso/
+.toolchain/
+.env
+.env.*
+*.key
+*.pem
+*.crt
+*.log
+*.tgz

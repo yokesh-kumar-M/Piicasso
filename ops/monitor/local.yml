@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 10s
+  scrape_timeout: 7s
+scrape_configs:
+  - job_name: gateway
+    static_configs: [{targets: ['127.0.0.1:9091']}]
+  - job_name: policy
+    static_configs: [{targets: ['127.0.0.1:19092']}]
+  - job_name: frontend
+    metrics_path: /probe
+    static_configs:
+      - targets: ['http://127.0.0.1:5180/','http://127.0.0.1:5180/console.html']
+        labels: {module: studio}
+      - targets: ['http://127.0.0.1:5180/healthz']
+        labels: {module: api}
+    relabel_configs:
+      - {source_labels: [module], target_label: __param_module}
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: '127.0.0.1:19115'}

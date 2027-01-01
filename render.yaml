@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: piicasso-api
+    runtime: docker
+    branch: deploy/vercel-render
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PIICASSO_ORIGIN
+        sync: false
+      - key: PIICASSO_GATEWAY_DATABASE_URL
+        sync: false
+      - key: PIICASSO_POLICY_DATABASE_URL
+        sync: false
+      - key: PIICASSO_MFA_KEY
+        sync: false
+      - key: PIICASSO_DISABLE_SIGNUP
+        value: "1"

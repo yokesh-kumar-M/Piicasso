@@ -1,0 +1,155 @@
+name: piicasso
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=128m,mode=1777"]
+  pids_limit: 256
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-health: &health
+  interval: 15s
+  timeout: 8s
+  start_period: 25s
+  retries: 4
+services:
+  edge:
+    <<: *runtime
+    image: ${EDGE_IMAGE:-piicasso-edge:local}
+    build: {context: .., dockerfile: ops/Dockerfile, target: edge}
+    ports: ["80:80", "443:443"]
+    sysctls: {net.ipv4.ip_unprivileged_port_start: "0"}
+    environment:
+      STUDIO_HOST: ${STUDIO_HOST:?Set the public hostname}
+      TLS_MODE: ${TLS_MODE:-}
+    volumes: [certs:/data, config:/config]
+    healthcheck:
+      <<: *health
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9093/live"]
+  policy:
+    <<: *runtime
+    image: ${POLICY_IMAGE:-piicasso-policy:local}
+    build: {context: .., dockerfile: ops/Dockerfile, target: policy}
+    network_mode: service:edge
+    depends_on:
+      edge: {condition: service_started, restart: true}
+    environment:
+      PIICASSO_DATABASE_URL_FILE: /run/secrets/policy_url
+      PIICASSO_GATEWAY_KEY_FILE: /run/secrets/gateway_key
+      PIICASSO_DB_CA_FILE: /run/secrets/db_ca
+      PIICASSO_POLICY_METRICS: 0.0.0.0:9092
+    secrets: [policy_url, gateway_key, db_ca]
+    healthcheck:
+      <<: *health
+      test: ["CMD","curl","-fsS","http://127.0.0.1:8788/healthz"]
+  gateway:
+    <<: *runtime
+    image: ${GATEWAY_IMAGE:-piicasso-gateway:local}
+    build: {context: .., dockerfile: ops/Dockerfile, target: gateway}
+    network_mode: service:edge
+    depends_on:
+      edge: {condition: service_started, restart: true}
+      policy: {condition: service_healthy}
+    environment:
+      PIICASSO_DATABASE_URL_FILE: /run/secrets/gateway_url
+      PIICASSO_GATEWAY_KEY_FILE: /run/secrets/gateway_key
+      PIICASSO_MFA_KEY_FILE: /run/secrets/mfa_key
+      PIICASSO_DB_CA_FILE: /run/secrets/db_ca
+      PIICASSO_ORIGIN: https://${STUDIO_HOST}
+      PIICASSO_METRICS_HOST: 0.0.0.0
+      PIICASSO_RPM: ${PIICASSO_RPM:-1200}
+      PIICASSO_DISABLE_SIGNUP: ${PIICASSO_DISABLE_SIGNUP:-1}
+    secrets: [gateway_url, gateway_key, mfa_key, db_ca]
+    healthcheck:
+      <<: *health
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8790/healthz').then(r=>process.exit(r.ok?0:1))"]
+  backup:
+    <<: *runtime
+    image: ${BACKUP_IMAGE:-piicasso-backup:local}
+    build: {context: .., dockerfile: ops/Dockerfile, target: backup}
+    environment:
+      PRUNE: ${PRUNE:-0}
+    volumes: [backup_state:/status]
+    secrets: [db_ca, pg_service, pgpass, repository, repository_password, storage_credentials]
+    stop_grace_period: 3m
+  backup-metrics:
+    <<: *runtime
+    image: prom/node-exporter:v1.9.1
+    depends_on: [backup]
+    command: [--collector.disable-defaults, --collector.textfile, --collector.textfile.directory=/status]
+    volumes: [backup_state:/status:ro]
+  probe:
+    <<: *runtime
+    image: prom/blackbox-exporter:v0.27.0
+    command: [--config.file=/etc/probes.yml]
+    volumes: [./monitor/probes.yml:/etc/probes.yml:ro]
+  prometheus:
+    <<: *runtime
+    image: prom/prometheus:v3.5.0
+    environment:
+      STUDIO_HOST: ${STUDIO_HOST:?Set the public hostname}
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        case "$$STUDIO_HOST" in ''|*[!a-zA-Z0-9.-]*) exit 64;; esac
+        printf '[{"targets":["https://%s/","https://%s/console.html","https://%s/healthz"]}]\n' "$$STUDIO_HOST" "$$STUDIO_HOST" "$$STUDIO_HOST" > /tmp/targets.json
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=30d --storage.tsdb.retention.size=10GB
+    volumes:
+      - ./monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitor/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+  alertmanager:
+    <<: *runtime
+    image: prom/alertmanager:v0.28.1
+    command: [--config.file=/etc/alertmanager/studio.yml, --storage.path=/alertmanager]
+    secrets: [alert_webhook]
+    volumes: [./monitor/alertmanager.yml:/etc/alertmanager/studio.yml:ro, alerts:/alertmanager]
+  grafana:
+    <<: *runtime
+    image: grafana/grafana:12.3.1
+    ports: ["127.0.0.1:3300:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    secrets: [grafana_password]
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./grafana/dashboards/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./grafana/datasources/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro
+      - ./dashboard.json:/var/lib/studio/dashboard.json:ro
+volumes:
+  certs: {}
+  config: {}
+  backup_state: {}
+  grafana: {}
+  metrics: {}
+  alerts: {}
+secrets:
+  gateway_key:
+    file: ${SECRET_DIR:-/run/piicasso}/gateway_key
+  mfa_key:
+    file: ${SECRET_DIR:-/run/piicasso}/mfa_key
+  policy_url:
+    file: ${SECRET_DIR:-/run/piicasso}/policy_url
+  gateway_url:
+    file: ${SECRET_DIR:-/run/piicasso}/gateway_url
+  db_ca:
+    file: ${SECRET_DIR:-/run/piicasso}/db_ca
+  pg_service:
+    file: ${SECRET_DIR:-/run/piicasso}/pg_service
+  pgpass:
+    file: ${SECRET_DIR:-/run/piicasso}/pgpass
+  repository:
+    file: ${SECRET_DIR:-/run/piicasso}/repository
+  repository_password:
+    file: ${SECRET_DIR:-/run/piicasso}/repository_password
+  storage_credentials:
+    file: ${SECRET_DIR:-/run/piicasso}/storage_credentials
+  grafana_password:
+    file: ${SECRET_DIR:-/run/piicasso}/grafana_password
+  alert_webhook:
+    file: ${SECRET_DIR:-/run/piicasso}/alert_webhook

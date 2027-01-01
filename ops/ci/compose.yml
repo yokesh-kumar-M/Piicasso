@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: studio
+      POSTGRES_PASSWORD: ephemeral
+    volumes:
+      - ${SECRET_DIR}/server.crt:/certs/server.crt:ro
+      - ${SECRET_DIR}/server.key:/certs/server.key:ro
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        cp /certs/server.key /tmp/db.key
+        chmod 600 /tmp/db.key
+        chown postgres /tmp/db.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/tmp/db.key
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres","-d","studio"]
+      interval: 2s
+      retries: 25
+  backup:
+    volumes:
+      - ${SECRET_DIR}/repo:/repository
+  probe:
+    environment:
+      SSL_CERT_FILE: /etc/edge.crt
+    volumes:
+      - ${SECRET_DIR}/root.crt:/etc/edge.crt:ro
+  edge:
+    ports: !override ["127.0.0.1:443:443", "127.0.0.1:80:80"]
+    networks:
+      default:
+        aliases: [studio.test]
+    environment:
+      TLS_MODE: tls internal
+  gateway:
+    environment:
+      PIICASSO_DISABLE_SIGNUP: "0"

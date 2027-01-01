@@ -1,0 +1,80 @@
+# ─── Secrets & Environment ───────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+Piicasso/
+
+# ─── Python ─────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+
+# ─── Django ─────────────────────────────────────────────────────────────────
+*.sqlite3
+db.sqlite3
+Piicasso/backend/staticfiles/
+Piicasso/backend/media/
+Piicasso/backend/logs/
+
+# ─── Node / React ────────────────────────────────────────────────────────────
+node_modules/
+Piicasso/frontend/build/
+
+# ─── IDE ─────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ─── Tool scratch files (never commit) ───────────────────────────────────────
+.claude/
+.mcp-debug-tools/
+err.txt
+out.txt
+log*.txt
+opencode.log
+opencode_utf8.log
+config.schema.json
+
+# ─── OS ──────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Security ────────────────────────────────────────────────────────────────
+*.pem
+*.key
+*.crt
+rockyou.txt
+piicasso.md
+opencode.json
+refer/
+
+# ─── Local Development Docker ──────────────────────────────────────────────────
+*Dockerfile.dev
+!Piicasso/backend/Dockerfile.dev
+!Piicasso/frontend/Dockerfile.dev
+
+_worktrees/
+
+# ─── Tooling caches (Ruff/mypy/coverage/Turborepo) ──────────────────────────────
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+coverage.xml
+.turbo/
+
+# Rust and local runtime state
+/.toolchain/
+/backend/target/
+/.piicasso/
+/backend/node_modules/
+/ops/secrets/
+/ops/.runtime/

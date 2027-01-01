@@ -1,0 +1,19 @@
+{
+  "name": "@piicasso/sdk",
+  "version": "0.5.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "policy.js"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}

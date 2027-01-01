@@ -1,0 +1,83 @@
+name: Studio delivery
+on:
+  pull_request:
+    paths: ['backend/**', 'sdk/**', 'chameleon/**', 'ops/**', '.github/workflows/studio-release.yml']
+  push:
+    tags: ['studio-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test service and SDK with PostgreSQL
+        run: |
+          docker run -d --name testdb -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=ephemeral postgres:17-alpine
+          npm ci --prefix backend
+          cargo test --locked --manifest-path backend/Cargo.toml
+          cargo build --locked --manifest-path backend/Cargo.toml
+          (cd sdk && npm pack)
+          PIICASSO_TEST_DATABASE_URL='postgresql://postgres:ephemeral@127.0.0.1:5432/postgres?sslmode=disable' node --test backend/*.test.mjs service/server.test.mjs
+      - name: Build application images
+        run: |
+          STUDIO_HOST=localhost docker compose -f ops/compose.yml build --pull edge policy gateway backup
+      - name: Validate HTTPS, internal metrics and encrypted restore
+        run: bash ops/ci/smoke.sh
+      - name: Publish the tested images by digest
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/studio-v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for role in edge gateway policy backup; do
+            repo="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
+            docker tag "piicasso-$role:local" "$repo:$GITHUB_SHA"
+            docker push "$repo:$GITHUB_SHA"
+            digest=$(docker image inspect "$repo:$GITHUB_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$repo@sha256:" | head -1)
+            test -n "$digest"
+            echo "${role^^}_IMAGE=$digest" >> images.env
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: images
+          path: images.env
+          if-no-files-found: error
+  production:
+    needs: qualify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/studio-v') && vars.STUDIO_DEPLOY == 'enabled'
+    environment: production
+    runs-on: [self-hosted, linux, piicasso-production]
+    concurrency: studio-production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - name: Deploy verified image digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          bash ops/deploy.sh

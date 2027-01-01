@@ -1,0 +1,144 @@
+/* PIIcasso Studio — Graphite Architectural Design System */
+:root {
+  color-scheme: dark;
+
+  /* Core dark surfaces (layered obsidian, never flat #000, never white) */
+  --bg-void: #0c0a07;
+  --bg-canvas: #111211;
+  --bg-surface: #1e1c19;
+  --bg-elevated: #282623;
+  --bg-raised: #2e2c29;
+  --bg-hover: #34322f;
+  --bg-glass: rgba(10, 10, 9, 0.78);
+  --bg-glass-strong: rgba(14, 15, 14, 0.92);
+
+  /* Architectural hairlines */
+  --line-subtle: rgba(255, 255, 255, 0.065);
+  --line-default: rgba(255, 255, 255, 0.11);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --line-accent: rgba(230, 193, 133, 0.36);
+  --line-accent-strong: rgba(243, 216, 173, 0.62);
+
+  /* Ink & hierarchy (WCAG AA+ on obsidian surfaces) */
+  --ink-primary: #fcf9f0;
+  --ink-secondary: #c1bfb5;
+  --ink-muted: #a9a69b;
+  --ink-dim: #a09c92;
+  --ink-inverse: #111211;
+
+  /* Brass and linen */
+  --accent: #e9c389;
+  --accent-bright: #f4daae;
+  --accent-deep: #b29056;
+  --accent-soft: rgba(230, 193, 133, 0.11);
+  --accent-glow: rgba(230, 193, 133, 0.22);
+
+  --neutral: #e7ceaa;
+  --neutral-soft: rgba(233, 196, 150, 0.12);
+  --neutral-border: rgba(233, 196, 150, 0.28);
+
+  /* Deterministic policy semantics */
+  --allow: #3dd598;
+  --allow-soft: rgba(61, 213, 152, 0.11);
+  --allow-border: rgba(61, 213, 152, 0.28);
+
+  --review: #e5b85c;
+  --review-soft: rgba(229, 184, 92, 0.12);
+  --review-border: rgba(229, 184, 92, 0.3);
+
+  --block: #f27474;
+  --block-soft: rgba(242, 116, 116, 0.12);
+  --block-border: rgba(242, 116, 116, 0.3);
+
+  /* Typography */
+  --font-display: "Manrope Variable", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", system-ui, -apple-system, sans-serif;
+  --font-serif: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-mono:
+    "Cascadia Mono", "SFMono-Regular", ui-monospace, Consolas, monospace;
+
+  /* Radii & elevation */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  --shadow-panel:
+    0 24px 60px -28px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --shadow-deep:
+    0 36px 90px -28px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-accent-btn:
+    0 10px 28px -12px rgba(230, 193, 133, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+
+  /* Layout gutter */
+  --gut: clamp(20px, 5vw, 72px);
+  --max-w: 1380px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-void);
+  color: var(--ink-primary);
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: 15px/1.55 var(--font-sans);
+  overflow-x: clip;
+}
+
+::selection {
+  background: rgba(230, 193, 133, 0.3);
+  color: var(--ink-primary);
+}
+
+/* Precision dark scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-void);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  border: 2px solid var(--bg-void);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(230, 193, 133, 0.42);
+}
+
+/* Accessible focus rings */
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

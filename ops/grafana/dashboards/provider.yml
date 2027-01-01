@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: Piicasso
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/studio

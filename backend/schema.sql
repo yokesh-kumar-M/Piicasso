@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,login text UNIQUE NOT NULL,name text NOT NULL,salt text,verifier text, factor text, last_step bigint DEFAULT -1);
+CREATE TABLE IF NOT EXISTS workspaces(id text PRIMARY KEY,name text NOT NULL);
+CREATE TABLE IF NOT EXISTS members(wid text REFERENCES workspaces,uid text REFERENCES accounts,role text CHECK(role IN ('owner','author','reviewer','viewer')),PRIMARY KEY(wid,uid),joined bigint GENERATED ALWAYS AS IDENTITY);
+CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,uid text REFERENCES accounts,wid text,expires bigint,seen bigint);
+CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(uid);
+CREATE TABLE IF NOT EXISTS tickets(token text PRIMARY KEY,wid text REFERENCES workspaces,role text,expires bigint);
+CREATE TABLE IF NOT EXISTS keys(token text PRIMARY KEY,id text UNIQUE,wid text,uid text,scope text,name text,expires bigint,FOREIGN KEY(wid,uid) REFERENCES members ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS audit(wid text,uid text,event text NOT NULL,detail text,at bigint NOT NULL,id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS workspace_events ON audit(wid,id DESC);
+CREATE INDEX IF NOT EXISTS personal_events ON audit(uid,id DESC) WHERE wid IS NULL;
+CREATE TABLE IF NOT EXISTS challenges(token text PRIMARY KEY,uid text REFERENCES accounts,secret text,expires bigint,tries int DEFAULT 0, replacement boolean NOT NULL);
+CREATE INDEX IF NOT EXISTS challenge_user ON challenges(uid);
+CREATE TABLE IF NOT EXISTS recovery(uid text REFERENCES accounts, digest text PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS recovery_user ON recovery(uid);
+CREATE TABLE IF NOT EXISTS throttle(handle text PRIMARY KEY,attempts int,until_ms bigint);
+CREATE TABLE IF NOT EXISTS policies(wid text PRIMARY KEY REFERENCES workspaces, state jsonb NOT NULL, revision bigint NOT NULL DEFAULT 1);
+CREATE OR REPLACE FUNCTION protect_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'Append-only audit'; END $$;
+CREATE OR REPLACE TRIGGER immutable_events BEFORE UPDATE OR DELETE OR TRUNCATE ON audit FOR EACH STATEMENT EXECUTE FUNCTION protect_audit();
+CREATE TABLE IF NOT EXISTS migrations(version text PRIMARY KEY);
+INSERT INTO migrations VALUES ('0.5') ON CONFLICT DO NOTHING;
