@@ -14,7 +14,7 @@
     "@react-oauth/google": "^0.13.5",
     "@vercel/analytics": "^2.0.1",
     "axios": "^1.18.1",
-    "chart.js": "^4.5.1",
+    "chart.js": "^4.6.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.42.2",
