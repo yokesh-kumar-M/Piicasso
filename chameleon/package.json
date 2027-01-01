@@ -76,7 +76,7 @@
     "tailwind-scrollbar-hide": "^4.0.0",
     "tailwindcss": "^4.3.3",
     "typescript-eslint": "^8.62.1",
-    "vite": "^8.1.5",
+    "vite": "^8.4.6",
     "vitest": "^4.1.10"
   }
 }
