@@ -1,3 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 40 40"><title>PIICASSO</title><path fill="#fff1ce" d="M2 10 19 0l17 10-7.5 4.5L19 9 2 19Z"/>
-<path fill="#ba8d53" d="M2 21.5 10 17v23l-8-4.7Z"/>
-<path fill="#edc887" d="M12.5 15.5 19 11.7v9.1l17-10v9.1L12.5 33.7Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><title>PIICASSO</title>
+<g transform="translate(2,0)">
+<rect x="6.5" y="2.2" width="23" height="35.6" rx="11.5" fill="none" stroke="#e9c389" stroke-width="2.3"/>
+<path fill="#b28d51" d="M11.35 10.35 L17.42 13.85 L17.42 14.85 A2.82 2.82 0 0 0 16.40 19.90 L15.28 24.65 L17.42 24.65 L17.42 31.65 L11.35 28.15 Z"/>
+<path fill="#f4daae" d="M18.58 8.15 L24.65 11.65 L24.65 19.15 C24.65 22.25 23.02 24.30 20.72 24.65 L19.60 19.90 A2.82 2.82 0 0 0 18.58 14.85 Z"/>
+</g>
+</svg>
