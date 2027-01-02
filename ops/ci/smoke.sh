@@ -7,7 +7,10 @@ export SECRET_DIR
 compose=(docker compose -p "studio-ci-$$" -f ops/compose.yml -f ops/ci/compose.yml)
 cleanup() {
  "${compose[@]}" down --volumes --remove-orphans
- rm -rf -- "$SECRET_DIR"
+ if ! rm -rf -- "$SECRET_DIR" 2>/dev/null; then
+  sudo -n rm -rf -- "$SECRET_DIR" 2>/dev/null || docker run --rm --user 0:0 -v "$SECRET_DIR:/cleanup" alpine:3 rm -rf /cleanup/repo
+  rm -rf -- "$SECRET_DIR"
+ fi
 }
 trap cleanup EXIT
 trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 6 backup prometheus probe grafana alertmanager' ERR

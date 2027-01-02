@@ -370,7 +370,7 @@ function Studio() {
                 className="signature"
                 src="/piicasso.svg"
                 alt="PIICASSO"
-                width="156"
+                width="146"
                 height="32"
               />
             </a>
